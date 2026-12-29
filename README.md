@@ -200,6 +200,10 @@ covered.
 
 ## Limits
 
+Bloodline single-steps the program and tracks taint on every instruction, so
+it records roughly 200,000 instructions per second — fast enough for programs
+that process a bounded input, which is what it is for. Use `-n` to cap long runs.
+
 Single-threaded programs only (the first thread is followed). 64-bit x86 Linux.
 The decoder models data flow for the general, SSE and AVX2 instruction sets;
 AVX-512 vector lanes are tracked coarsely. Bloodline is an analysis tool for
