@@ -23,6 +23,7 @@ let cur = 0;               // current step
 let sel = null;            // { addr, size }
 let hotInput = null;       // an input offset to highlight everywhere it reached
 let changed = new Set();   // addresses written on the current step
+let originInput = new Set(); // input offsets the selected byte came from
 const $ = s => document.querySelector(s);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const hex = (v, w = 0) => v.toString(16).padStart(w, '0');
@@ -207,6 +208,7 @@ function io() {
     span.style.background = `hsl(${hueOf(i)} 85% 65%)`;
     span.title = `input[${i}] = 0x${hex(b, 2)} — click to trace it forward`;
     if (hotInput === i) span.classList.add('pin');
+    if (originInput.has(i)) span.classList.add('origin');
     span.onclick = () => { hotInput = hotInput === i ? null : i; io(); render(); };
     inBox.append(span);
   }
@@ -226,6 +228,35 @@ function compares() {
     d.append(el('span', 'ctext', txt));
     d.onclick = () => setStep(c.step);
     box.append(d);
+  }
+}
+
+// ---- calls: the live backtrace at the current step ----------------------------
+function calls() {
+  const box = $('#calls'); box.innerHTML = '';
+  // the stack right now: calls that have started but not returned, by depth
+  const live = [];
+  for (const c of T.calls) if (c[0] <= cur && c[1] > cur) live.push(c);
+  live.sort((a, b) => a[2] - b[2]);
+  box.append(el('div', 'lhead', 'Call stack at this step'));
+  if (!live.length) box.append(el('div', 'empty', 'Below the first recorded call.'));
+  for (const c of live) {
+    const r = el('div', 'callrow' + (c[4] ? ' hijacked' : ''));
+    r.style.paddingLeft = (6 + Math.min(c[2], 12) * 12) + 'px';
+    r.append(el('span', 'cnm', T.names[c[3]]));
+    r.append(el('span', 'crange', `${c[0]}–${c[1]}`));
+    r.onclick = () => setStep(c[0]);
+    box.append(r);
+  }
+  // calls that start within the visible disasm window, to click into
+  box.append(el('div', 'lhead', 'Nearby calls'));
+  const near = T.calls.filter(c => c[0] >= cur - 40 && c[0] <= cur + 300).slice(0, 80);
+  for (const c of near) {
+    const r = el('div', 'callrow' + (c[0] === cur ? ' now' : '') + (c[4] ? ' hijacked' : ''));
+    r.append(el('span', 'cstep', c[0]));
+    r.append(el('span', 'cnm', T.names[c[3]]));
+    r.onclick = () => setStep(c[0]);
+    box.append(r);
   }
 }
 
@@ -259,19 +290,27 @@ function showLineage(step, addr) {
 }
 
 // ---- driving ----------------------------------------------------------------
-function select(addr, size) { sel = { addr: Number(addr), size }; }
+function select(addr, size) {
+  sel = { addr: Number(addr), size };
+  originInput = new Set();
+  if (sel.addr >= 0x1000)
+    for (let i = 0; i < size; i++) {
+      if (!M.labelAt(sel.addr + i, cur)) continue;
+      const { input } = M.traceBack(cur, sel.addr + i);
+      if (input >= 0) originInput.add(input);
+    }
+  io();
+}
 function setStep(s) {
   cur = Math.max(0, Math.min(N - 1, s | 0));
   M.seek(cur);
   render();
-applyHash();
-window.addEventListener('hashchange', applyHash);
 }
 function render() {
   $('#stepno').textContent = cur.toLocaleString();
   changed = changedThisStep();
   timelineCursor();
-  disasm(); regs(); stack(); memory();
+  disasm(); regs(); stack(); memory(); calls();
   if (sel) showLineage(cur, sel.addr);
 }
 

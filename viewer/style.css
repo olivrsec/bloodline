@@ -97,3 +97,12 @@ h2, h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; colo
 .reg.changed .rval { color: var(--ok); }
 .ib { transition: outline .1s; }
 .ib.pin { outline: 2px solid #fff; }
+
+/* calls panel */
+.callrow { display: flex; gap: 10px; padding: 3px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.callrow:hover { background: var(--panel2); }
+.callrow.now { background: #26324a; }
+.callrow.hijacked .cnm { color: var(--crit); }
+.cnm { color: var(--ink); }
+.crange, .cstep { color: var(--dim); font-size: 11px; }
+.ib.origin { outline: 2px solid #fff; outline-offset: 1px; }
