@@ -24,6 +24,22 @@ static const char *str_at(File f, const Elf64_Shdr *tab, u32 off) {
     return s && memchr(s, 0, f.n - (size_t)((const u8 *)s - f.p)) ? s : NULL;
 }
 
+/* A quick up-front check so an unsupported binary fails with a clear message
+ * instead of a confusing "cannot read code" once it is already running. */
+const char *elf_unsupported_reason(const char *path) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return NULL; /* let the normal exec path report the open error */
+    unsigned char e[20] = {0};
+    ssize_t n = read(fd, e, sizeof e);
+    close(fd);
+    if (n < (ssize_t)sizeof e || memcmp(e, ELFMAG, SELFMAG)) return NULL; /* not ELF: a script or similar, let exec try */
+    if (e[EI_CLASS] == ELFCLASS32) return "this is a 32-bit ELF; bloodline only records 64-bit x86-64";
+    if (e[EI_CLASS] != ELFCLASS64) return "this is not a 64-bit ELF; bloodline only records 64-bit x86-64";
+    u16 machine = (u16)(e[18] | e[19] << 8);
+    if (machine != EM_X86_64) return "this is not an x86-64 ELF; bloodline only records 64-bit x86-64";
+    return NULL;
+}
+
 void elf_load(const char *path, u64 base, bool is_program) {
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     struct stat st;

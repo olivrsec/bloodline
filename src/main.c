@@ -1,4 +1,5 @@
 #include "record.h"
+#include "elf.h"
 #include <getopt.h>
 #include <unistd.h>
 
@@ -55,6 +56,9 @@ int main(int argc, char **argv) {
         }
     if (optind == argc) { fputs(usage, stderr); return 2; }
     o.argv = argv + optind;
+
+    const char *bad = elf_unsupported_reason(argv[optind]);
+    if (bad) die("%s: %s", argv[optind], bad);
 
     Trace *t = xcalloc(1, sizeof *t);
     taint_init(t);

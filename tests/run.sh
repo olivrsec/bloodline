@@ -31,5 +31,15 @@ check crackme        'wrong'                            none
 check int_overflow   '\x01\x00\x00\x10'                 integer-overflow
 check safe           'normal input'                     none
 check packet         'PKT1\x40AAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' heap-overflow
+# A 32-bit ELF must be refused up front with a clear message, not a crash.
+elf32=$(mktemp)
+printf '\177ELF\1\1\1\0\0\0\0\0\0\0\0\0\2\0\3\0' > "$elf32"
+if $BL --no-html "$elf32" 2>&1 | grep -q '32-bit'; then
+    pass=$((pass+1)); printf '  ok   %-16s %s\n' "reject-32bit" "clear error"
+else
+    fail=$((fail+1)); printf '  FAIL %-16s %s\n' "reject-32bit" "no clear 32-bit message"
+fi
+rm -f "$elf32"
+
 echo "$pass passed, $fail failed"
 [ "$fail" = 0 ]
