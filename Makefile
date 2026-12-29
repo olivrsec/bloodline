@@ -30,6 +30,7 @@ examples: bloodline
 	$(MAKE) -C examples
 
 test: bloodline build/disasm examples
+	python3 tests/decoder.py build/disasm $(firstword $(wildcard /lib/x86_64-linux-gnu/libc.so.6 /lib64/libc.so.6 /usr/lib/libc.so.6))
 	sh tests/run.sh
 
 install: bloodline

@@ -1,0 +1,15 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: make
+      - name: decoder vs objdump
+        run: |
+          make build/disasm
+          python3 tests/decoder.py build/disasm /lib/x86_64-linux-gnu/libc.so.6 /bin/bash
+      - name: end to end
+        run: make test

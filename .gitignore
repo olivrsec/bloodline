@@ -1,3 +1,6 @@
 build/
 *.blood.html
 /bloodline
+/examples/*
+!/examples/*.c
+!/examples/Makefile
