@@ -1,0 +1,69 @@
+.TH BLOODLINE 1 "2026" "bloodline" "User Commands"
+.SH NAME
+bloodline \- time-travel debugger that traces input bytes to memory-corruption bugs
+.SH SYNOPSIS
+.B bloodline
+[\fIoptions\fR] [\fB--\fR] \fIprogram\fR [\fIargs\fR...]
+.SH DESCRIPTION
+.B bloodline
+runs an x86-64 Linux program one instruction at a time, records every change to
+registers and memory, and tracks which bytes of the input each location was
+computed from. It flags memory-corruption bugs \(em overwritten return addresses,
+hijacked indirect calls, heap overflows, use-after-free, format strings and more
+\(em and writes a single self-contained HTML file in which you can move through
+time and click any byte to see the exact chain of instructions that carried an
+input byte to it.
+.PP
+By default it follows standard input and the command-line arguments. The report
+is written to standard error so the program's own output stays usable.
+.SH OPTIONS
+.TP
+.BR \-i " " \fIFILE\fR
+Use \fIFILE\fR as the program's standard input.
+.TP
+.BR \-o " " \fIFILE\fR
+Write the HTML recording to \fIFILE\fR (default: \fIPROGRAM\fR.blood.html).
+.TP
+.BR \-n " " \fICOUNT\fR
+Stop after \fICOUNT\fR instructions (default: 2000000).
+.TP
+.BR \-f ", " \-\-from " " \fIWHERE\fR
+Start recording at a function name, an address, or the word \fBentry\fR
+(default: \fBmain\fR).
+.TP
+.B \-\-files
+Also treat bytes read from files as input (outside system directories).
+.TP
+.B \-\-env
+Also treat environment variables as input.
+.TP
+.B \-\-no\-args
+Do not treat command-line arguments as input.
+.TP
+.B \-\-aslr
+Keep address-space randomisation enabled.
+.TP
+.BR \-\-json " " \fIFILE\fR
+Write the findings as JSON (\fB-\fR for standard output).
+.TP
+.B \-\-no\-html
+Produce the report only, no HTML file.
+.TP
+.B \-q
+Do not print the report to the terminal.
+.TP
+.BR \-h ", " \-\-help
+Show usage and exit.
+.SH EXIT STATUS
+.B 0
+on success,
+.B 1
+when a critical finding was reported,
+.B 2
+on a usage or runtime error.
+.SH LIMITATIONS
+Single-threaded programs only (the first thread is followed). 64-bit x86 Linux.
+AVX-512 vector lanes are tracked coarsely. Use only on programs you are
+authorised to test.
+.SH SEE ALSO
+Project and documentation: https://github.com/olivrsec/bloodline

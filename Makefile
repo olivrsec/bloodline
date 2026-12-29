@@ -54,6 +54,7 @@ test: bloodline build/disasm examples
 
 install: bloodline
 	install -Dm755 bloodline $(DESTDIR)$(PREFIX)/bin/bloodline
+	install -Dm644 docs/bloodline.1 $(DESTDIR)$(PREFIX)/share/man/man1/bloodline.1
 
 clean:
 	rm -rf build bloodline
