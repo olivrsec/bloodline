@@ -128,8 +128,12 @@ Bloodline checks itself, hard.
   like `nop`/`xchg ax,ax`). It is also fuzzed with 20 million random inputs under
   AddressSanitizer and UBSan with no out-of-bounds read and no crash.
 - **The recorder** does not trust its own model. After every run it compares its
-  reconstructed memory against the live process, byte for byte. On real tools —
-  `base64`, `sha256sum`, `sort`, `tr`, `od` and more — the match is exact:
+  reconstructed memory against the live process, byte for byte. Across more than
+  twenty real programs — `cat`, `base64`, `sha256sum`, `md5sum`, `sort`, `uniq`,
+  `tr`, `wc`, `cut`, `rev`, `tac`, `od`, `grep`, `awk`, `python3` — plus
+  statically-linked and position-independent binaries, the match is exact. It
+  also handles signal handlers correctly and warns when a program uses threads
+  (only the first thread is followed).
 
   | program | instructions | bytes checked | mismatches |
   |---|--:|--:|--:|
