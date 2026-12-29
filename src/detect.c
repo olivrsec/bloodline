@@ -118,6 +118,58 @@ static bool verbatim(const Trace *t, u64 a, int n) {
 
 void detect_init(Trace *t) { seen_writes = t->writes.len; }
 
+/* Recent tainted size-computations that dropped high bits (a 32-bit multiply,
+ * shift or add that wrapped). Keyed by the truncated value so an allocation that
+ * uses it can be linked back. */
+static struct { u64 trunc, full; u32 step; } lossy[16];
+static unsigned lossy_n;
+
+static void note_lossy(u64 trunc, u64 full, u32 step) {
+    lossy[lossy_n++ % 16] = (typeof(lossy[0])){trunc, full, step};
+}
+
+/* An allocation of `size` whose value came from a wrap: find the match. */
+static bool overflowed_size(u64 size, u32 step, u64 *full) {
+    for (unsigned i = 0; i < 16; i++)
+        if (lossy[i].full && lossy[i].trunc == size && step - lossy[i].step < 4000) {
+            *full = lossy[i].full;
+            return true;
+        }
+    return false;
+}
+
+/* Watch size arithmetic: a tainted op on a <=4-byte result that loses high bits. */
+static void watch_arith(Trace *t, const Ctx *c) {
+    const Insn *in = &c->code->in;
+    if (!c->nref || in->op[0].type != O_REG || in->op[0].size > 4) return;
+    const Ref *d = NULL;
+    for (int i = 0; i < c->nref; i++) if (c->ref[i].op == 0) d = &c->ref[i];
+    if (!d || !taint_count(t, d->addr, d->size)) return;
+    int bits = d->size * 8;
+    u64 mask = bits == 32 ? 0xffffffffULL : (1ULL << bits) - 1;
+    u64 before = model_u64(t, d->addr) & mask, full = 0;
+    if (!strcmp(in->mn, "shl") || !strcmp(in->mn, "sal")) {
+        unsigned n = in->op[1].type == O_IMM ? (unsigned)in->op[1].imm & (bits - 1) : (u8)reg_u64(t, RCX) & (bits - 1);
+        if (!n || !(before >> (bits - n))) return;        /* no high bit lost */
+        full = before << n;
+    } else if (!strcmp(in->mn, "imul") || !strcmp(in->mn, "mul")) {
+        if (in->nops < 2) return;                          /* one-operand form keeps the top in rdx */
+        u64 x = before, y = in->op[in->nops - 1].type == O_IMM
+                               ? (u64)in->op[in->nops - 1].imm
+                               : model_u64(t, c->ref[c->nref - 1].addr) & mask;
+        if (in->nops == 3) x = model_u64(t, c->ref[1].addr) & mask; /* imul dst, src, imm */
+        full = x * y;
+        if (full <= mask) return;
+    } else if (!strcmp(in->mn, "add")) {
+        u64 y = in->op[1].type == O_IMM ? (u64)in->op[1].imm : model_u64(t, c->ref[c->nref - 1].addr) & mask;
+        full = before + y;
+        if (full <= mask) return;
+    } else {
+        return;
+    }
+    note_lossy(full & mask, full, c->step);
+}
+
 /* ------------------------------------------------------------------ heap -- */
 
 /* Evidence for a bad write is the state after it. */
@@ -236,6 +288,16 @@ static void on_enter(Trace *t, u32 step, const char *name) {
             alloc.kind = k, alloc.sp = sp, alloc.ptr = a[0], alloc.size = size;
             alloc.step = step, alloc.active = true, alloc.site = t->steps.data[step];
             if (k == A_FREE) heap_free(t, a[0], step);
+            u64 full;
+            u64 szloc = k == A_REALLOC ? GPR(RSI) : GPR(RDI);
+            if (k != A_FREE && taint_count(t, szloc, 4) && overflowed_size(size, step, &full) &&
+                first_time("int-overflow", t->steps.data[step]))
+                report(t, step, HIGH, "integer-overflow", szloc, 8, NONE,
+                       text("Allocation size overflowed: %s(%llu) where the real size is %llu", name,
+                            (unsigned long long)size, (unsigned long long)full),
+                       text("The size was computed from the input and wrapped around, so %llu bytes were "
+                            "requested instead of %llu. A copy sized by the real value then overruns the "
+                            "undersized buffer.", (unsigned long long)size, (unsigned long long)full));
             return;
         }
     }
@@ -300,6 +362,7 @@ void detect_before(Trace *t, const Ctx *c) {
     phase = 0;
     const Insn *in = &c->code->in;
     u64 pc = c->code->pc;
+    if (in_program(t, pc)) watch_arith(t, c);
     if (in->kind == K_RET) {
         u64 slot = reg_u64(t, RSP), target = model_u64(t, slot);
         while (stack.len && stack.data[stack.len - 1].slot < slot) {

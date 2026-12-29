@@ -64,6 +64,7 @@ time to see it.
 | `return-hijack` / `return-overwrite` | The input reached a saved return address |
 | `call-hijack` | An indirect call or jump goes where the input says |
 | `heap-overflow` | A write ran past the end of a heap chunk |
+| `integer-overflow` | A size computation wrapped, so an allocation is undersized |
 | `use-after-free`, `double-free`, `invalid-free` | Lifetime bugs, with the allocation and free sites |
 | `arbitrary-write` | The input chose the address being written to |
 | `format-string` | The input is used as a `printf` format |
