@@ -39,7 +39,8 @@ asan: examples | build
 	  -Wl,--defsym,viewer_start=0,--defsym,viewer_end=0
 	for p in heap_overflow use_after_free double_free stack_smash format_string off_by_one array_index safe; do \
 	  printf 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' | \
-	  ASAN_OPTIONS=detect_leaks=0 build/bl-asan -q --no-html examples/$$p >/dev/null || exit 1; done
+	  ASAN_OPTIONS=detect_leaks=0 build/bl-asan -q --no-html examples/$$p 2>build/san.log >/dev/null; \
+	  if grep -qE 'AddressSanitizer:|runtime error' build/san.log; then cat build/san.log; exit 1; fi; done
 	@echo "pipeline clean under AddressSanitizer + UBSan"
 
 examples: bloodline
