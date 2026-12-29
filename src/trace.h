@@ -109,6 +109,7 @@ void detect_init(Trace *t);
 void detect_before(Trace *t, const Ctx *c);
 void detect_after(Trace *t, const Ctx *c);
 void detect_syscall(Trace *t, u32 step, u64 nr, const u64 arg[6], i64 ret);
+void detect_memwrite(Trace *t, u32 step, u64 addr, u64 n); /* the kernel wrote this range */
 void detect_end(Trace *t);
 
 /* symbols, from elf.c */

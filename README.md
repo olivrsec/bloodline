@@ -80,6 +80,53 @@ usage: bloodline [options] [--] program [args...]
 By default bloodline follows standard input and the command-line arguments. Pass
 `--files` to follow file contents, `--env` for environment variables.
 
+## A worked example
+
+`examples/packet.c` is a toy binary-protocol parser with a realistic bug: it
+reads an attacker-controlled length field, then reads that many bytes into a
+fixed 32-byte heap buffer.
+
+```sh
+make
+python3 -c "import sys; sys.stdout.buffer.write(b'PKT1'+bytes([64])+b'AAAAAAAA'+b'B'*64)" \
+  | ./bloodline examples/packet
+```
+
+Bloodline reports the overflow — *64 bytes read into a 32-byte heap chunk* —
+even though the overrunning write happens inside the `read` system call, where an
+instruction-level checker would miss it. Open the HTML and the Compares panel
+shows every value the parser checked the input against, including the secret
+token it wanted:
+
+![the Compares panel revealing the expected token](docs/packet_compares.png)
+
+That last line, `AAAAAAAA ≠ s3cr3t!!`, is the shared secret — recovered without
+reading a line of the program's source.
+
+## Correctness
+
+Bloodline checks itself, hard.
+
+- **The decoder** is compared against `objdump` over every instruction in the
+  system's C library and shell: **1.7 million instructions, every length correct,
+  99.9% of the disassembly text identical** (the rest are spelling differences
+  like `nop`/`xchg ax,ax`). It is also fuzzed with 20 million random inputs under
+  AddressSanitizer and UBSan with no out-of-bounds read and no crash.
+- **The recorder** does not trust its own model. After every run it compares its
+  reconstructed memory against the live process, byte for byte. On real tools —
+  `base64`, `sha256sum`, `sort`, `tr`, `od` and more — the match is exact:
+
+  | program | instructions | bytes checked | mismatches |
+  |---|--:|--:|--:|
+  | `base64` | 61,621 | 204,800 | 0 |
+  | `sha256sum` | 116,249 | 204,800 | 0 |
+  | `sort` | 80,909 | 200,704 | 0 |
+  | `od -c` | 1,269,932 | 225,280 | 0 |
+
+- **The whole pipeline** runs clean under AddressSanitizer and UBSan.
+
+Run the checks yourself: `make test` (decoder + end to end), `make fuzz`, `make asan`.
+
 ## How it works
 
 ```

@@ -243,6 +243,8 @@ function setStep(s) {
   cur = Math.max(0, Math.min(N - 1, s | 0));
   M.seek(cur);
   render();
+applyHash();
+window.addEventListener('hashchange', applyHash);
 }
 function render() {
   $('#stepno').textContent = cur.toLocaleString();
@@ -262,13 +264,21 @@ function keys(e) {
   e.preventDefault();
 }
 
-function tabs() {
-  document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
-    document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
-    document.querySelectorAll('.pane').forEach(x => x.classList.remove('on'));
-    t.classList.add('on');
-    $('#' + t.dataset.pane).classList.add('on');
-  });
+function openTab(pane) {
+  const tab = document.querySelector(`.tab[data-pane="${pane}"]`);
+  if (!tab) return;
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('.pane').forEach(x => x.classList.remove('on'));
+  tab.classList.add('on');
+  $('#' + pane).classList.add('on');
+}
+function tabs() { document.querySelectorAll('.tab').forEach(t => t.onclick = () => openTab(t.dataset.pane)); }
+
+// Deep links: #step=1234 jumps there, #tab=cmp opens a panel. Shareable.
+function applyHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.has('tab')) openTab('p-' + h.get('tab'));
+  if (h.has('step')) setStep(+h.get('step'));
 }
 
 header(); findings(); buildTimeline(); io(); compares(); tabs();
@@ -280,3 +290,5 @@ window.addEventListener('resize', buildTimeline);
 const first = META.findings.find(f => f.severity === 'critical') || META.findings[0];
 if (first) { setStep(first.at); if (first.loc >= 0x1000) { select(first.loc, first.len || 8); } }
 render();
+applyHash();
+window.addEventListener('hashchange', applyHash);

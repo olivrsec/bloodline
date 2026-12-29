@@ -254,6 +254,7 @@ static void add_input(u32 step, u32 src, u64 addr, size_t n) {
     for (u64 p = addr; p < addr + n; p += PAGE) touch(step, p, 1);
     if (n) touch(step, addr + n - 1, 1);
     log_write(step, addr, buf, n);
+    detect_memwrite(T, step, addr, n);
     if (src) {
         taint_source(T, step, src - 1, src_pos.data[src - 1], addr, buf, n);
         src_pos.data[src - 1] += (u32)n;

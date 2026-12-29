@@ -536,6 +536,25 @@ static void leak_scan(Trace *t, u32 step, u64 buf, u64 len) {
     }
 }
 
+/* A range the kernel wrote on the program's behalf (e.g. read() into a buffer).
+ * The instruction-level checks never see these, so check heap bounds here. */
+void detect_memwrite(Trace *t, u32 step, u64 addr, u64 n) {
+    if (!t->heap.len || !n) return;
+    Chunkh *h = chunk_of(t, addr);
+    if (!h) h = chunk_of(t, addr - 16);
+    if (!h || h->freed != NONE) return;
+    if (addr < h->ptr || addr + n <= h->ptr + h->size) return;   /* fits */
+    if (!first_time("oob-syscall", (u32)(h - t->heap.data))) return;
+    u64 pc = t->code.data[t->steps.data[step]].pc;
+    report(t, step, CRITICAL, "heap-overflow", h->ptr + h->size, 8, h->step,
+           text("Buffer overflow: %llu bytes read into a %llu-byte heap chunk at %s",
+                (unsigned long long)n, (unsigned long long)h->size, where(t, pc)),
+           text("The chunk at 0x%llx holds %llu bytes but %llu were written into it, past the end by "
+                "%llu bytes. The length came from the input, so it is attacker-controlled.",
+                (unsigned long long)h->ptr, (unsigned long long)h->size, (unsigned long long)n,
+                (unsigned long long)(addr + n - (h->ptr + h->size))));
+}
+
 void detect_syscall(Trace *t, u32 step, u64 nr, const u64 arg[6], i64 ret) {
     char b[32];
     phase = 1;
