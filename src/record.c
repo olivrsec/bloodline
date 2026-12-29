@@ -645,10 +645,13 @@ void record(Trace *t, const RecordOpts *o) {
                 if (n) log_write(step, f->addr, v, n);
             }
         }
+        /* The kernel restores every register at rt_sigreturn and sets them up on
+         * handler entry; those changes are real, not decoder errors. */
+        bool kernel_regs = sys && nr == SYS_rt_sigreturn;
         for (int i = 0; i < 16; i++)
             if (now[i] != old[i] && !(expected >> i & 1)) {
-                if (sig == SIGTRAP) t->wrong_regs++;
-                if (getenv("BLOODLINE_DEBUG") && sig == SIGTRAP)
+                if (sig == SIGTRAP && !kernel_regs) t->wrong_regs++;
+                if (getenv("BLOODLINE_DEBUG") && sig == SIGTRAP && !kernel_regs)
                     fprintf(stderr, "unpredicted %s at step %u: %s\n", loc_name(GPR(i), 8), step, in->mn);
                 log_write(step, GPR(i), (u8 *)&now[i], 8);
                 taint_clear(t, step, GPR(i), 8);
