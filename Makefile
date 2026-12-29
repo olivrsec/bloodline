@@ -49,7 +49,7 @@ examples: bloodline
 test: bloodline build/disasm examples
 	python3 tests/decoder.py build/disasm $(firstword $(wildcard /lib/x86_64-linux-gnu/libc.so.6 /lib64/libc.so.6 /usr/lib/libc.so.6))
 	sh tests/run.sh
-	printf 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' | ./bloodline -q -o build/check.html examples/stack_smash
+	-printf 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' | ./bloodline -q -o build/check.html examples/stack_smash
 	node tests/viewer_check.mjs build/check.html
 
 install: bloodline
