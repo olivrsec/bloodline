@@ -1,5 +1,7 @@
 # bloodline
 
+[![CI](https://github.com/olivrsec/bloodline/actions/workflows/ci.yml/badge.svg)](https://github.com/olivrsec/bloodline/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) ![Platform: Linux x86-64](https://img.shields.io/badge/platform-Linux%20x86--64-informational)
+
 **Run a Linux program once. Get one HTML file where you can scroll through every
 instruction it executed and click any byte to see which bytes of the input it
 came from.**
