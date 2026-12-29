@@ -21,6 +21,8 @@ const M = new Model(T);
 const N = T.steps.length;
 let cur = 0;               // current step
 let sel = null;            // { addr, size }
+let hotInput = null;       // an input offset to highlight everywhere it reached
+let changed = new Set();   // addresses written on the current step
 const $ = s => document.querySelector(s);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const hex = (v, w = 0) => v.toString(16).padStart(w, '0');
@@ -36,6 +38,19 @@ function labelColor(label) {
   return `hsl(${h} 85% ${many ? 60 : 68}%)`;
 }
 function byteLabel(addr) { return M.labelAt(addr, cur); }
+function labelHas(label, off) {
+  if (!label) return false;
+  for (const [lo, hi] of T.labels[label]) if (off >= lo && off < hi) return true;
+  return false;
+}
+function changedThisStep() {
+  const w = T.writes, out = new Set();
+  let lo = 0, hi = w.n;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (w.step[m] < cur) lo = m + 1; else hi = m; }
+  for (let i = lo; i < w.n && w.step[i] === cur; i++)
+    for (let j = 0; j < w.len[i]; j++) out.add(w.addr[i] + j);
+  return out;
+}
 
 // ---- the top bar ------------------------------------------------------------
 function header() {
@@ -125,6 +140,8 @@ function regs() {
     const v = el('span', 'rval', val);
     const lab = byteLabelSpan(addr, 8);
     if (lab) { v.style.color = lab; v.classList.add('tainted'); }
+    if (addr >= 0 && hotInput != null) for (let i = 0; i < 8; i++) if (labelHas(byteLabel(addr + i), hotInput)) { r.classList.add('hot'); break; }
+    if (addr >= 0) for (let i = 0; i < 8; i++) if (changed.has(addr + i)) { r.classList.add('changed'); break; }
     r.append(v);
     r.onclick = () => { select(addr, 8); showLineage(cur, addr); };
     box.append(r);
@@ -161,6 +178,8 @@ function hexDump(box, start, rows, highlightSp) {
         b.textContent = hex(v, 2);
         const lab = byteLabel(a);
         if (lab) { b.style.background = labelColor(lab); b.classList.add('t'); }
+        if (hotInput != null && labelHas(lab, hotInput)) b.classList.add('hot');
+        if (changed.has(a)) b.classList.add('changed');
         if (sel && a >= sel.addr && a < sel.addr + sel.size) b.classList.add('sel');
         if (highlightSp && BigInt(a) === sp) b.classList.add('sp');
         b.onclick = () => { select(a, 1); showLineage(cur, a); };
@@ -186,7 +205,9 @@ function io() {
     const b = T.input.charCodeAt(i);
     const span = el('span', 'ib', b >= 32 && b < 127 ? T.input[i] : '·');
     span.style.background = `hsl(${hueOf(i)} 85% 65%)`;
-    span.title = `input[${i}] = 0x${hex(b, 2)}`;
+    span.title = `input[${i}] = 0x${hex(b, 2)} — click to trace it forward`;
+    if (hotInput === i) span.classList.add('pin');
+    span.onclick = () => { hotInput = hotInput === i ? null : i; io(); render(); };
     inBox.append(span);
   }
   const outBox = $('#output');
@@ -248,6 +269,7 @@ window.addEventListener('hashchange', applyHash);
 }
 function render() {
   $('#stepno').textContent = cur.toLocaleString();
+  changed = changedThisStep();
   timelineCursor();
   disasm(); regs(); stack(); memory();
   if (sel) showLineage(cur, sel.addr);
@@ -278,6 +300,7 @@ function tabs() { document.querySelectorAll('.tab').forEach(t => t.onclick = () 
 function applyHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.has('tab')) openTab('p-' + h.get('tab'));
+  if (h.has('input')) { hotInput = +h.get('input'); io(); }
   if (h.has('step')) setStep(+h.get('step'));
 }
 

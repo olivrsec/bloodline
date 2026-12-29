@@ -22,6 +22,16 @@ Bloodline caught the return address being overwritten, followed the `ret` to
 `stdin[72..79]` — the exact offset in the input you would put an address to take
 control.
 
+The viewer colours every byte by the input it came from. Open the Stack panel on
+the same run and the overflow paints itself — all 120 input bytes spread across
+the stack, straight through the saved return address:
+
+![the stack coloured by input origin](docs/stack_taint.png)
+
+Click any input byte to light up everywhere it reached; click any memory byte to
+trace it back. Deep links like `report.html#step=1858&tab=stack` point a
+colleague at the exact moment.
+
 ## Why it is different
 
 Most tools tell you *that* something is wrong. ASan prints a stack trace at the
