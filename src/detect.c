@@ -446,8 +446,8 @@ void detect_after(Trace *t, const Ctx *c) {
 
     if (in->kind == K_CALL || in->kind == K_JMP) {
         const char *name = sym_exact(c->next);
+        char b[300];                         /* outlives the block below: name may point here */
         if (in->kind == K_CALL) {
-            char b[300];
             if (!name) describe_addr(t, c->next, b, sizeof b), name = b;
             Call k = {.step = c->step, .end = NONE, .depth = (u32)stack.len, .name = name_id(t, name), .target = c->next};
             vec_push(&t->calls, k);

@@ -13,3 +13,7 @@ jobs:
           python3 tests/decoder.py build/disasm /lib/x86_64-linux-gnu/libc.so.6 /bin/bash
       - name: end to end
         run: make test
+      - name: decoder fuzzing + sanitizers
+        run: |
+          make fuzz
+          make asan

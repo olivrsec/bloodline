@@ -26,6 +26,21 @@ build:
 build/disasm: tests/disasm.c build/x86.o build/util.o
 	$(CC) $(ALL_CFLAGS) -o $@ $^
 
+# Decoder fuzzing and the whole pipeline under sanitizers.
+SAN = -fsanitize=address,undefined -fno-sanitize-recover=all
+fuzz: tests/fuzz_decode.c src/x86.c src/util.c
+	$(CC) $(ALL_CFLAGS) -O1 -g $(SAN) -o build/fuzz $^
+	build/fuzz 1 20000000
+
+asan: $(filter-out build/viewer.o,$(OBJ)) tests/disasm.c
+	$(CC) $(ALL_CFLAGS) -O1 -g $(SAN) -o build/bl-asan \
+	  src/util.c src/x86.c src/elf.c src/taint.c src/detect.c src/record.c src/report.c src/main.c \
+	  -Wl,--defsym,viewer_start=0,--defsym,viewer_end=0
+	for p in heap_overflow use_after_free double_free stack_smash format_string off_by_one array_index safe; do \
+	  printf 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' | \
+	  ASAN_OPTIONS=detect_leaks=0 build/bl-asan -q --no-html examples/$$p >/dev/null || exit 1; done
+	@echo "pipeline clean under AddressSanitizer + UBSan"
+
 examples: bloodline
 	$(MAKE) -C examples
 
@@ -40,4 +55,4 @@ clean:
 	rm -rf build bloodline
 	$(MAKE) -C examples clean
 
-.PHONY: examples test install clean
+.PHONY: examples test install clean fuzz asan
