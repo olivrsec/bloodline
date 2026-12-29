@@ -1,1 +1,57 @@
-<html><script id="meta" type="application/json">@@META@@</script><script id="data" type="text/plain">@@DATA@@</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bloodline</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="head"></header>
+
+<main>
+  <aside id="left">
+    <h2>Findings</h2>
+    <div id="findings"></div>
+  </aside>
+
+  <section id="center">
+    <div id="timeline">
+      <canvas id="spark"></canvas>
+      <div id="cursor"></div>
+    </div>
+    <div id="transport">
+      <input type="range" id="slider" min="0" value="0">
+      <span>step <b id="stepno">0</b></span>
+      <span class="hint">← → step · shift jumps 100 · Home/End ends</span>
+    </div>
+    <div id="disasm"></div>
+  </section>
+
+  <aside id="right">
+    <nav id="tabbar">
+      <button class="tab on" data-pane="p-regs">Registers</button>
+      <button class="tab" data-pane="p-stack">Stack</button>
+      <button class="tab" data-pane="p-mem">Memory</button>
+      <button class="tab" data-pane="p-io">Input / Output</button>
+      <button class="tab" data-pane="p-cmp">Compares</button>
+    </nav>
+    <div id="p-regs" class="pane on"><div id="regs"></div></div>
+    <div id="p-stack" class="pane"><div id="stack" class="hex"></div></div>
+    <div id="p-mem" class="pane"><div id="mem" class="hex"></div></div>
+    <div id="p-io" class="pane">
+      <h3>Input</h3><div id="input" class="iobox"></div>
+      <h3>Output</h3><pre id="output" class="iobox"></pre>
+    </div>
+    <div id="p-cmp" class="pane"><div id="compares"></div></div>
+    <div id="lineage"></div>
+  </aside>
+</main>
+
+<script id="meta" type="application/json">@@META@@</script>
+<script id="data" type="text/plain">@@DATA@@</script>
+<script src="decode.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
