@@ -32,7 +32,10 @@ the stack, straight through the saved return address:
 
 Click any input byte to light up everywhere it reached; click any memory byte to
 trace it back. Deep links like `report.html#step=1858&tab=stack` point a
-colleague at the exact moment.
+colleague at the exact moment. The Calls panel shows the live backtrace at any
+step — where you are in the program right now:
+
+![the live call stack at a chosen step](docs/calls.png)
 
 ## Why it is different
 
