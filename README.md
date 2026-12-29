@@ -4,6 +4,8 @@
 instruction it executed and click any byte to see which bytes of the input it
 came from.**
 
+![bloodline walking through a stack buffer overflow](docs/demo.gif)
+
 Bloodline is a time-travel debugger for finding and explaining memory-corruption
 bugs. It runs an x86-64 program one instruction at a time, records everything
 that changes, and tracks how each input byte spreads through registers and
