@@ -15,5 +15,5 @@ jobs:
         run: make test
       - name: decoder fuzzing + sanitizers
         run: |
-          make fuzz
-          make asan
+          make fuzz SANCC=gcc
+          make asan SANCC=gcc
