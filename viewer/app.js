@@ -69,6 +69,19 @@ function header() {
 const esc = s => (s ?? '').replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
 
 // ---- findings ---------------------------------------------------------------
+function tabForFinding(kind) {
+  if (/hijack|overwrite|canary/.test(kind)) return 'p-stack';
+  if (/heap|free|arbitrary|crash|index|integer/.test(kind)) return 'p-mem';
+  if (/format|command|comparison|leak/.test(kind)) return 'p-io';
+  return 'p-regs';
+}
+function gotoFinding(f) {
+  setStep(f.at);
+  if (f.loc >= 0x1000) select(f.loc, f.len || 8);
+  openTab(tabForFinding(f.kind));
+  showLineage(f.at, f.loc);
+  document.querySelectorAll('.finding').forEach((e, i) => e.classList.toggle('active', META.findings[i] === f));
+}
 function findings() {
   const box = $('#findings');
   box.innerHTML = '';
@@ -79,7 +92,7 @@ function findings() {
     d.append(el('div', 'ftitle', f.title));
     d.append(el('div', 'fdetail', f.detail));
     if (f.input) d.append(el('div', 'forigin', '← ' + f.input));
-    d.onclick = () => { setStep(f.at); if (f.loc >= 0x1000) select(f.loc, f.len || 8); showLineage(f.at, f.loc); };
+    d.onclick = () => gotoFinding(f);
     box.append(d);
   }
 }
@@ -321,6 +334,12 @@ function keys(e) {
   else if (e.key === 'ArrowLeft' || e.key === 'h') setStep(cur - step);
   else if (e.key === 'Home' || e.key === 'g') setStep(0);
   else if (e.key === 'End' || e.key === 'G') setStep(N - 1);
+  else if ((e.key === 'n' || e.key === 'p') && META.findings.length) {
+    const fs = META.findings.map(f => f.at).sort((a, b) => a - b);
+    const next = e.key === 'n' ? fs.find(a => a > cur) : [...fs].reverse().find(a => a < cur);
+    const f = META.findings.find(x => x.at === (next ?? fs[0]));
+    if (f) gotoFinding(f);
+  }
   else return;
   e.preventDefault();
 }

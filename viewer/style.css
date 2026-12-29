@@ -106,3 +106,5 @@ h2, h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; colo
 .cnm { color: var(--ink); }
 .crange, .cstep { color: var(--dim); font-size: 11px; }
 .ib.origin { outline: 2px solid #fff; outline-offset: 1px; }
+
+.finding.active { outline: 1px solid var(--accent); }

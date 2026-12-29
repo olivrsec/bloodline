@@ -52,6 +52,7 @@ const exercise = `
   const n = N;
   for (const s of [0, 1, (n/2)|0, n-1, n-2, 0]) setStep(s);
   for (const p of ['p-regs','p-stack','p-mem','p-io','p-cmp','p-calls']) openTab(p);
+  for (const f of META.findings) gotoFinding(f);   // smart-tab + lineage per finding
   // selecting a stack byte must compute lineage without throwing
   const sp = Number(M.readReg(4));
   if (sp > 0x1000) { select(sp, 8); showLineage(cur, sp); }
