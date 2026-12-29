@@ -118,6 +118,25 @@ token it wanted:
 That last line, `AAAAAAAA ≠ s3cr3t!!`, is the shared secret — recovered without
 reading a line of the program's source.
 
+## Not just bugs: a reverse-engineering aid
+
+bloodline records every comparison a program makes against the input. When a
+check compares your input to a value the program computed — a password, a magic
+number, an expected hash prefix — that value shows up in the Compares panel, even
+if it never appears in the binary as plain text.
+
+`examples/crackme.c` decodes its license key at run time, so `strings` on the
+binary reveals nothing. One run of bloodline with any wrong guess shows the real
+key at the moment `strcmp` runs:
+
+![the Compares panel revealing a runtime-decoded key](docs/crackme.png)
+
+```
+$ printf wrong | ./bloodline examples/crackme     # Compares shows: wrong ≠ BL00DLINE-2026
+$ printf 'BL00DLINE-2026' | ./examples/crackme
+access granted
+```
+
 ## Correctness
 
 Bloodline checks itself, hard.

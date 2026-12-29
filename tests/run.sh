@@ -27,6 +27,7 @@ check stack_smash    'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
 check format_string  '%p.%p.%p'                         format-string
 check off_by_one     '\xff'                             heap-overflow
 check array_index    '\xf0'                             input-index
+check crackme        'wrong'                            none
 check safe           'normal input'                     none
 check packet         'PKT1\x40AAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' heap-overflow
 echo "$pass passed, $fail failed"
