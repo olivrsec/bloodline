@@ -8,7 +8,7 @@ and answers a single question about it: **which input bytes ended up here, and h
 ```
  ptrace single-step        shadow memory              one HTML file
 ┌──────────┐  events  ┌──────────────────┐  trace  ┌───────────────┐
-│ record.c │ ───────► │ taint.c detect.c │ ──────► │ html.c        │
+│ record.c │ ───────► │ taint.c detect.c │ ──────► │ report.c      │
 │ x86.c    │          │ (labels, lineage │         │ + viewer/*.js │
 │ elf.c    │          │  heap, findings) │         └───────────────┘
 └──────────┘          └──────────────────┘

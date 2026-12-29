@@ -1,22 +1,22 @@
-# bloodline — status and handoff
+# bloodline — status
 
 A time-travel debugger for memory-corruption bugs. Runs an x86-64 Linux program
-one instruction at a time, tracks which input bytes reach each location, and
-writes one self-contained HTML viewer. Live: https://github.com/olivrsec/bloodline
+one instruction at a time, tracks which input bytes reach each byte of memory and
+registers, flags memory-safety bugs, and writes one self-contained HTML viewer.
+Live: https://github.com/olivrsec/bloodline
 
-## Done and working
-- Decoder (src/x86.c): 1.7M instructions vs objdump, every length right, 99.9% text match. Fuzzed 20M inputs under ASan/UBSan.
-- Recorder (src/record.c): ptrace single-step, self-check matches the real process byte-for-byte on all examples and real tools (base64, sha256sum, od, ...).
-- Taint (src/taint.c), detectors (src/detect.c): heap overflow (incl. via syscalls), UAF, double free, return/call hijack, arbitrary write, format string, command injection, address leak, canary, comparisons.
-- Viewer (viewer/): scrub timeline, disasm trace, registers, stack, memory, input/output, compares panel, click-a-byte lineage, deep links (#step=, #tab=).
-- Tests: `make test` (decoder + 9 e2e), `make fuzz`, `make asan`. CI in .github/workflows.
-- Whole pipeline clean under AddressSanitizer + UBSan.
+## Complete and verified
+- Decoder vs objdump: 1.7M instructions, every length correct, 99.9%+ text match. Fuzzed 20M inputs under ASan/UBSan.
+- Recorder self-checks against the real process byte-for-byte: 0 mismatches on all examples and on real tools (base64, sha256sum, od, grep, python3, awk, static + PIE binaries). Threads warn (first thread followed); signals handled.
+- Detectors: heap overflow (instruction and syscall writes), use-after-free, double/invalid free, return/call hijack (+ ROP chain), arbitrary write, format string, command injection, address leak, stack canary, input-dependent comparisons (reveals secrets).
+- Viewer: timeline scrub, disasm trace, registers, stack, memory, input/output, compares, live call stack, click-a-byte lineage, forward taint, change glow, deep links (#step/#tab/#input). Scales to 4.4M steps.
+- Tests: `make test` (decoder + 9 e2e + headless viewer regression), `make fuzz`, `make asan`. CI green. Whole pipeline clean under ASan+UBSan.
+- Robust on bad usage (no args, missing/invalid program, unwritable -o, step limits) — fails gracefully, never crashes.
 
-## Ideas not yet done (in priority order)
-- [ ] Forward taint: click an input byte, highlight everywhere it reached at the current step.
-- [ ] Highlight registers/memory that changed on the current step.
-- [ ] Verify + optimise very large traces (od = 1.27M steps) in the browser; the HTML embeds the whole trace.
-- [ ] A short recorded GIF of the time-travel for the README.
-- [ ] "goto address" and search in the viewer.
+## Possible future work (all optional)
+- [ ] Dedicated integer-overflow-into-allocation finding (the consequent heap overflow is already caught).
+- [ ] Uninitialised-memory disclosure detector.
+- [ ] Multi-thread recording (currently first thread only).
+- [ ] A live scrubbing GIF for the README (slideshow banner exists; chromium headless was flaky for frame capture).
 
-To resume: open this folder, say "read NEXT.md and continue". Build: `make`. Test: `make test`.
+Build: `make`. Test: `make test`. Resume: open this folder, "read NEXT.md and continue".
