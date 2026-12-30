@@ -93,8 +93,12 @@ usage: bloodline [options] [--] program [args...]
   -n COUNT         stop after COUNT instructions (default 2,000,000)
   -f, --from WHERE start at a function, an address, or "entry" (default: main)
       --files      follow bytes read from files too
-      --json FILE  also write the findings as JSON
+      --json FILE  write the findings as JSON ("-" for stdout)
+      --no-html    report only, write no HTML file
+  -q               do not print the report to the terminal
 ```
+
+Exit status is `0`, `1` when a critical finding was reported, or `2` on an error.
 
 By default bloodline follows standard input and the command-line arguments. Pass
 `--files` to follow file contents, `--env` for environment variables.
