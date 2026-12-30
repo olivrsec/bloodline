@@ -15,7 +15,9 @@ Live: https://github.com/olivrsec/bloodline
 
 ## Possible future work (all optional)
 - [ ] Dedicated integer-overflow-into-allocation finding (the consequent heap overflow is already caught).
-- [ ] Uninitialised-memory disclosure detector.
+- [x] Uninitialised-memory disclosure detector. Tracks which bytes of each live heap chunk the
+      program wrote; flags a write() that sends never-written, non-zero chunk bytes. Example
+      `uninit_leak`, e2e asserts `memory-disclosure`. No false positives on base64/sha256sum/od/grep/python3.
 - [ ] Multi-thread recording (currently first thread only).
 - [ ] A live scrubbing GIF for the README (slideshow banner exists; chromium headless was flaky for frame capture).
 

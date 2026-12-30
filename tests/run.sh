@@ -30,6 +30,7 @@ check array_index    '\xf0'                             input-index
 check crackme        'wrong'                            none
 check int_overflow   '\x01\x00\x00\x10'                 integer-overflow
 check safe           'normal input'                     none
+check uninit_leak    'secretXX'                          memory-disclosure
 check packet         'PKT1\x40AAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' heap-overflow
 # A 32-bit ELF must be refused up front with a clear message, not a crash.
 elf32=$(mktemp)

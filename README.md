@@ -70,6 +70,7 @@ time to see it.
 | `format-string` | The input is used as a `printf` format |
 | `command-injection` | The input reaches `system`, `exec*` |
 | `address-leak` | The program printed an address, defeating ASLR |
+| `memory-disclosure` | Output sent heap bytes the program never wrote (Heartbleed-style leak) |
 | `canary-smashed` | A stack guard value was overwritten |
 
 It also records every comparison the program made against the input — which, for

@@ -17,7 +17,7 @@ static Map granule;            /* 16 bytes of heap -> chunk */
 static Map once;               /* (kind, place) already reported */
 static size_t seen_writes;
 static int last_cmp = -1;      /* waiting for its conditional jump */
-static struct { int kind; u64 sp, ptr, size; u32 step, site; bool active; } alloc;
+static struct { int kind; u64 sp, ptr, size; u32 step, site; bool active, zeroed; } alloc;
 static struct { u64 sp; u32 cmp; bool active; } strcmp_call;
 static u32 hijacks, hijack_finding;
 static u32 phase;              /* 0 before the instruction ran, 1 after */
@@ -219,7 +219,42 @@ static void heap_access(Trace *t, const Ctx *c, u64 a, u32 size, bool write) {
     after_write(t, write);
 }
 
-static void heap_new(Trace *t, u64 ptr, u64 size) {
+/* Which bytes of each live chunk the program has written since it was allocated.
+ * Output of never-written, non-zero bytes leaks leftover heap data (Heartbleed). */
+typedef struct { u8 *bits; u64 size; u8 mode; } Init; /* mode: 0 track, 1 all-defined, 2 skip */
+static VEC(Init) inited;
+#define INIT_MAX (1u << 20)     /* don't bitmap chunks bigger than this */
+#define LEAK_MIN 8              /* ignore shorter uninitialised runs */
+
+static void init_new(u64 size, u8 zeroed, u64 defined_prefix) {
+    Init in = {.size = size};
+    if (zeroed) in.mode = 1;
+    else if (size > INIT_MAX) in.mode = 2;
+    else {
+        in.bits = xcalloc((size + 7) / 8 + 1, 1);
+        for (u64 i = 0; i < defined_prefix && i < size; i++) in.bits[i >> 3] |= (u8)(1u << (i & 7));
+    }
+    vec_push(&inited, in);
+}
+
+static void init_write(Trace *t, u64 a, u64 size) {
+    Chunkh *h = chunk_of(t, a);
+    if (!h || h->freed != NONE || a < h->ptr) return;
+    u32 id = (u32)(h - t->heap.data);
+    if (id >= inited.len) return;
+    Init *in = &inited.data[id];
+    if (in->mode || !in->bits) return;
+    for (u64 i = a - h->ptr; i < a - h->ptr + size && i < in->size; i++)
+        in->bits[i >> 3] |= (u8)(1u << (i & 7));
+}
+
+static bool init_has(const Init *in, u64 off) {
+    if (in->mode == 1) return true;                       /* calloc: all zero */
+    if (in->mode == 2 || !in->bits || off >= in->size) return true; /* untracked -> assume defined */
+    return in->bits[off >> 3] & (1u << (off & 7));
+}
+
+static void heap_new(Trace *t, u64 ptr, u64 size, u8 zeroed, u64 defined_prefix) {
     Chunkh h = {.step = alloc.step, .freed = NONE, .site = alloc.site, .ptr = ptr, .size = size};
     if (taint_count(t, GPR(RAX), 8) >= 4)
         report(t, (u32)t->steps.len - 1, CRITICAL, "heap-pointer-control", GPR(RAX), 8, alloc.step,
@@ -228,6 +263,7 @@ static void heap_new(Trace *t, u64 ptr, u64 size) {
                     "program will now treat a chosen address as its own memory.",
                     (unsigned long long)size, where(t, ptr), label_str(t, taint_span(t, GPR(RAX), 8))));
     vec_push(&t->heap, h);
+    init_new(size, zeroed, defined_prefix);
     if (size > 1 << 26) return;
     for (u64 a = (ptr - 16) >> 4; a <= (ptr + size + 7) >> 4; a++) {
         u32 *old = map_get(&granule, a);
@@ -287,6 +323,7 @@ static void on_enter(Trace *t, u32 step, const char *name) {
         if (k) {
             alloc.kind = k, alloc.sp = sp, alloc.ptr = a[0], alloc.size = size;
             alloc.step = step, alloc.active = true, alloc.site = t->steps.data[step];
+            alloc.zeroed = !strcmp(name, "calloc");
             if (k == A_FREE) heap_free(t, a[0], step);
             u64 full;
             u64 szloc = k == A_REALLOC ? GPR(RSI) : GPR(RDI);
@@ -422,6 +459,7 @@ void detect_before(Trace *t, const Ctx *c) {
         if (r->addr < PAGE) continue;
         bool wr = r->rw & WR;
         if (t->heap.len && (own || wr)) heap_access(t, c, r->addr, r->size, wr);
+        if (wr && t->heap.len) init_write(t, r->addr, r->size);
         if (!wr || in->op[r->op].type != O_MEM) continue;
         const MemRef *m = &in->op[r->op].mem;
         if (m->base < 0 || m->base == RIP || m->base == RSP) continue;
@@ -533,10 +571,17 @@ void detect_after(Trace *t, const Ctx *c) {
         if (alloc.active && slot == alloc.sp) {
             u64 p = reg_u64(t, RAX);
             alloc.active = false;
-            if (alloc.kind == A_MALLOC && p) heap_new(t, p, alloc.size);
+            if (alloc.kind == A_MALLOC && p) heap_new(t, p, alloc.size, alloc.zeroed, 0);
             if (alloc.kind == A_REALLOC) {
+                u64 keep = 0;   /* realloc preserves the old contents, so treat them as defined */
+                if (alloc.ptr)
+                    for (size_t i = t->heap.len; i--;)
+                        if (t->heap.data[i].ptr == alloc.ptr && t->heap.data[i].freed == NONE) {
+                            keep = t->heap.data[i].size;
+                            break;
+                        }
                 if (alloc.ptr && (p || !alloc.size)) heap_free(t, alloc.ptr, alloc.step);
-                if (p) heap_new(t, p, alloc.size);
+                if (p) heap_new(t, p, alloc.size, 0, keep < alloc.size ? keep : alloc.size);
             }
         }
         if (strcmp_call.active && slot >= strcmp_call.sp) {
@@ -599,10 +644,43 @@ static void leak_scan(Trace *t, u32 step, u64 buf, u64 len) {
     }
 }
 
+/* Output that sends never-written bytes of a live heap chunk: a memory
+ * disclosure. The bytes still hold leftover heap data the program never set. */
+static void disclosure_scan(Trace *t, u32 step, u64 buf, u64 len) {
+    if (len > INIT_MAX) len = INIT_MAX;
+    for (u64 i = 0; i < len;) {
+        Chunkh *h = chunk_of(t, buf + i);
+        u32 id = h ? (u32)(h - t->heap.data) : NONE;
+        if (!h || h->freed != NONE || id >= inited.len || buf + i < h->ptr) { i++; continue; }
+        Init *in = &inited.data[id];
+        if (init_has(in, buf + i - h->ptr)) { i++; continue; }
+        u64 run = 0, nz = 0;   /* a maximal uninitialised run inside this chunk */
+        while (i + run < len) {
+            u64 off = buf + i + run - h->ptr;
+            if (off >= in->size || init_has(in, off)) break;
+            u8 b;
+            model_read(t, buf + i + run, &b, 1);
+            nz += b != 0;
+            run++;
+        }
+        u64 start = buf + i - h->ptr;
+        if (run >= LEAK_MIN && nz && first_time("uninit", h->ptr + start))
+            report(t, step, HIGH, "memory-disclosure", buf + i, (u16)(run > 65535 ? 65535 : run), h->step,
+                   text("Output leaks %llu uninitialised bytes from a heap buffer", (unsigned long long)run),
+                   text("This write sends bytes %llu-%llu of the %llu-byte chunk at 0x%llx, allocated at step "
+                        "%u but never written there. They still hold leftover heap data, disclosing memory the "
+                        "program never meant to reveal (a Heartbleed-style leak).",
+                        (unsigned long long)start, (unsigned long long)(start + run - 1),
+                        (unsigned long long)h->size, (unsigned long long)h->ptr, h->step));
+        i += run ? run : 1;
+    }
+}
+
 /* A range the kernel wrote on the program's behalf (e.g. read() into a buffer).
  * The instruction-level checks never see these, so check heap bounds here. */
 void detect_memwrite(Trace *t, u32 step, u64 addr, u64 n) {
     if (!t->heap.len || !n) return;
+    init_write(t, addr, n);   /* the kernel filled this range (e.g. read() into a buffer) */
     Chunkh *h = chunk_of(t, addr);
     if (!h) h = chunk_of(t, addr - 16);
     if (!h || h->freed != NONE) return;
@@ -626,7 +704,10 @@ void detect_syscall(Trace *t, u32 step, u64 nr, const u64 arg[6], i64 ret) {
     Sys s = {.step = step, .name = name_id(t, name), .ret = ret};
     memcpy(s.arg, arg, sizeof s.arg);
     vec_push(&t->syscalls, s);
-    if ((nr == 1 && (arg[0] == 1 || arg[0] == 2 || arg[0] > 2)) || nr == 44) leak_scan(t, step, arg[1], arg[2]);
+    if ((nr == 1 && (arg[0] == 1 || arg[0] == 2 || arg[0] > 2)) || nr == 44) {
+        leak_scan(t, step, arg[1], arg[2]);
+        disclosure_scan(t, step, arg[1], arg[2]);
+    }
     if (nr == 59) {
         char *path = string_at(t, arg[0], 80);
         bool bad = hijacks || taint_count(t, arg[0], strlen(path));
