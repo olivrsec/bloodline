@@ -660,7 +660,7 @@ void x86_format(const Insn *in, u64 pc, char *out, size_t cap) {
             if (in->op[0].type == O_REG && in->op[0].loc >= LOC_X87) w = p->size;
             if ((in->kind >= K_SHL && in->kind <= K_ROT) || in->kind == K_MIX) w = p->size;
             if (w < 8) v &= (1ULL << (8 * w)) - 1;
-            bool one = in->kind >= K_SHL && in->kind <= K_ROT && in->one;
+            bool one = in->one; /* rcl/rcr are K_MIX, so key on the implicit-1 operand, not the kind */
             put(&o, end, one ? "%llx" : "0x%llx", (unsigned long long)v);
         }
     }
