@@ -18,7 +18,14 @@ Live: https://github.com/olivrsec/bloodline
 - [x] Uninitialised-memory disclosure detector. Tracks which bytes of each live heap chunk the
       program wrote; flags a write() that sends never-written, non-zero chunk bytes. Example
       `uninit_leak`, e2e asserts `memory-disclosure`. No false positives on base64/sha256sum/od/grep/python3.
-- [ ] Multi-thread recording (currently first thread only).
+- [ ] Multi-thread recording (currently first thread only). Investigated and deferred: this is a
+      scheduler subproject, not a `record.c` patch. Single-thread recording stays byte-exact only
+      because non-main threads run free, so a futex wait in the traced main thread is released by a
+      worker. Putting workers under ptrace (`PTRACE_O_TRACECLONE`) deadlocks the single-step loop —
+      a traced thread's futex can only be released by running another traced thread, which needs a
+      per-thread scheduler that detects would-block syscalls, switches threads, and verifies the
+      actual interleaving byte-exact (the problem `rr` solves). The "first thread only" warning is
+      the honest, correct behavior until that's built.
 - [ ] A live scrubbing GIF for the README (slideshow banner exists; chromium headless was flaky for frame capture).
 
 Build: `make`. Test: `make test`. Resume: open this folder, "read NEXT.md and continue".
