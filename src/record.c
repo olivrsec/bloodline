@@ -402,7 +402,11 @@ static void child(const RecordOpts *o) {
            "-ERMS,-FSRM,-AVX_Fast_Unaligned_Load,-AVX2_Usable,-AVX512F_Usable", 1);
     setenv("LD_BIND_NOW", "1", 1);
     ptrace(PTRACE_TRACEME, 0, 0, 0);
-    execvp(o->argv[0], o->argv);
+    /* execv for an explicit path: unlike execvp it has no ENOEXEC fallback to
+     * /bin/sh, so a corrupt ELF reports an error instead of silently recording
+     * the shell. Bare command names still get a PATH search via execvp. */
+    if (strchr(o->argv[0], '/')) execv(o->argv[0], o->argv);
+    else execvp(o->argv[0], o->argv);
     fprintf(stderr, "bloodline: %s: %s\n", o->argv[0], strerror(errno));
     _exit(127);
 }

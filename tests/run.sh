@@ -41,6 +41,18 @@ else
     fail=$((fail+1)); printf '  FAIL %-16s %s\n' "reject-32bit" "no clear 32-bit message"
 fi
 rm -f "$elf32"
+# A corrupt x86-64 ELF (valid magic+class+machine, but not executable) must
+# report an exec error, not silently fall back to recording /bin/sh.
+corrupt=$(mktemp)
+printf '\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\2\0\76\0' > "$corrupt"
+chmod +x "$corrupt"  # executable but not a valid format: the case that used to run /bin/sh
+if out=$($BL --no-html "$corrupt" 2>&1); then rec=yes; else rec=no; fi
+if [ "$rec" = no ] && printf '%s' "$out" | grep -qi 'format error'; then
+    pass=$((pass+1)); printf '  ok   %-16s %s\n' "reject-corrupt" "exec error, not /bin/sh"
+else
+    fail=$((fail+1)); printf '  FAIL %-16s %s\n' "reject-corrupt" "silently ran something: ${out:-ok-exit}"
+fi
+rm -f "$corrupt"
 
 echo "$pass passed, $fail failed"
 [ "$fail" = 0 ]
