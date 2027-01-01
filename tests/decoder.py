@@ -3,7 +3,7 @@
 
 usage: decoder.py DISASM_BINARY FILE... [--show N]
 """
-import collections, re, subprocess, sys
+import collections, itertools, re, subprocess, sys
 
 PREFIX = re.compile(r"^((data16|cs|ds|es|ss|bnd|notrack|rex\S*|addr32|repz|repnz|rep)\s+)+")
 
@@ -21,6 +21,25 @@ def norm(s):
     s = s.replace("xchg ax,ax", "nop").strip()
     return "(kmask)" if re.match(r"k(mov|ortest|or|and|unpck|x?n?or|test|add|shift)", s) else s
 
+def rows(f):
+    """Objdump's instructions, one at a time: for a browser the whole listing is many gigabytes."""
+    with subprocess.Popen(["objdump", "-d", "-w", "-Mintel", "--insn-width=16", f],
+                          stdout=subprocess.PIPE, text=True) as p:
+        for l in p.stdout:
+            c = l.rstrip("\n").split("\t")
+            if len(c) == 3 and "(bad)" not in c[2]: yield c[0].strip(" :"), c[1].strip(), c[2]
+    # Killed halfway, it would otherwise look like a shorter file that passed.
+    if p.returncode: sys.exit(f"objdump failed on {f}: exit {p.returncode}")
+
+def decoded(tool, f):
+    """Each of objdump's instructions with our decoder's line for it."""
+    it = rows(f)
+    while batch := list(itertools.islice(it, 100000)):
+        mine = subprocess.run([tool], input="\n".join(f"{a} {h}" for a, h, _ in batch) + "\n",
+                              capture_output=True, text=True, check=True).stdout.splitlines()
+        assert len(mine) == len(batch), (len(mine), len(batch))
+        yield from zip(batch, mine)
+
 def main():
     show = 0
     args = sys.argv[1:]
@@ -30,16 +49,7 @@ def main():
     total = badlen = textok = texttotal = 0
     wrong = collections.Counter(); sample = {}
     for f in files:
-        out = subprocess.run(["objdump", "-d", "-w", "-Mintel", "--insn-width=16", f],
-                             capture_output=True, text=True).stdout
-        rows = []
-        for l in out.splitlines():
-            p = l.split("\t")
-            if len(p) == 3 and "(bad)" not in p[2]: rows.append((p[0].strip(" :"), p[1].strip(), p[2]))
-        mine = subprocess.run([tool], input="\n".join(f"{a} {h}" for a, h, _ in rows) + "\n",
-                              capture_output=True, text=True).stdout.splitlines()
-        assert len(mine) == len(rows), (len(mine), len(rows))
-        for (a, h, t), m in zip(rows, mine):
+        for (a, h, t), m in decoded(tool, f):
             if h.startswith("8f") and t.startswith("v") or t.startswith("rex"): continue  # XOP, data
             total += 1
             _, ln, text = m.split("\t")
