@@ -5,6 +5,7 @@ set -eu
 cd "$(dirname "$0")/.."
 BL=./bloodline
 pass=0 fail=0
+# Inputs are in octal: sh may be dash, whose printf leaves \x01 as it is.
 check() { # name  input(printf-escaped)  expected-kind-or-"none"
     j=$(mktemp)
     printf '%b' "$2" | $BL -q --json "$j" -o /dev/null examples/"$1" >/dev/null 2>&1 || true
@@ -21,17 +22,17 @@ check() { # name  input(printf-escaped)  expected-kind-or-"none"
     else fail=$((fail+1)); printf '  FAIL %-16s %s\n' "$1" "$ok"; fi
 }
 check heap_overflow  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' heap-overflow
-check use_after_free '\x01AAAAAAAA'                     use-after-free
+check use_after_free '\0001AAAAAAAA'                     use-after-free
 check double_free    'xxxx'                             double-free
 check stack_smash    'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' return-hijack
 check format_string  '%p.%p.%p'                         format-string
-check off_by_one     '\xff'                             heap-overflow
-check array_index    '\xf0'                             input-index
+check off_by_one     '\0377'                             heap-overflow
+check array_index    '\0360'                             input-index
 check crackme        'wrong'                            none
-check int_overflow   '\x01\x00\x00\x10'                 integer-overflow
+check int_overflow   '\0001\0000\0000\0020'                 integer-overflow
 check safe           'normal input'                     none
 check uninit_leak    'secretXX'                          memory-disclosure
-check packet         'PKT1\x40AAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' heap-overflow
+check packet         'PKT1\0100AAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' heap-overflow
 # A 32-bit ELF must be refused up front with a clear message, not a crash.
 elf32=$(mktemp)
 printf '\177ELF\1\1\1\0\0\0\0\0\0\0\0\0\2\0\3\0' > "$elf32"
