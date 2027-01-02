@@ -59,6 +59,6 @@ install: bloodline
 
 clean:
 	rm -rf build bloodline
-	$(MAKE) -C examples clean
+	$(MAKE) -C examples clean-bins
 
 .PHONY: examples test install clean fuzz asan
